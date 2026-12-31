@@ -319,7 +319,7 @@ function CodeRow(props: CodeRowProps) {
                 <Pencil className="h-3 w-3" />
               </button>
             </Tooltip>
-            <Tooltip content="Sil" side="top">
+            <Tooltip content={t("right.deleteTip")} side="top">
               <button onClick={() => onDelete(code.id)} style={{ color: "var(--text-muted)" }}
                 className="hover:text-[var(--danger)] transition-colors">
                 <Trash2 className="h-3 w-3" />
@@ -340,7 +340,7 @@ function CodeRow(props: CodeRowProps) {
             <div className="pb-1">
               {docUsage.length === 0 ? (
                 <p className="text-[11px] py-1" style={{ color: "var(--text-disabled)", paddingLeft: `${depth * INDENT_W + 36}px` }}>
-                  Bu belgede kullanılmadı
+                  {t("right.notUsedInDoc")}
                 </p>
               ) : docUsage.map((seg) => (
                 <div key={seg.id} className={cn(
@@ -381,7 +381,7 @@ function CodeRow(props: CodeRowProps) {
                     <div className="mt-1.5 flex flex-col gap-1">
                       <div className="flex items-center gap-1 text-[9px] font-bold text-orange-500 uppercase tracking-tighter">
                         <AlertTriangle className="h-2.5 w-2.5" />
-                        Zıt Kanıt Notu
+                        {t("right.disconfirmNoteTitle")}
                       </div>
                       <textarea
                         className="w-full bg-black/20 border border-white/5 rounded p-1.5 text-[10px] text-[var(--text-secondary)] outline-none focus:border-orange-500/30 transition-colors resize-none"
@@ -829,7 +829,7 @@ export function RightPanel() {
                 <History className="h-3.5 w-3.5" />
               </Button>
             </Tooltip>
-            <Tooltip content="Yeni kod" side="left">
+            <Tooltip content={t("right.newCodeTip")} side="left">
               <Button size="icon" variant="ghost" className="h-6 w-6"
                 disabled={!activeProjectId} onClick={() => setNewCodeModal(true)}>
                 <Plus className="h-3.5 w-3.5" />
@@ -1546,7 +1546,7 @@ function EmptyCodeState() {
         onClick={() => {
           const { activeProjectId } = useAppStore.getState();
           const { createCode } = useProjectStore.getState();
-          if (activeProjectId) createCode(activeProjectId, "Yeni Kod #1");
+          if (activeProjectId) createCode(activeProjectId, `${t("right.newCodeTip")} #1`);
         }}
       >
         <Plus className="h-3 w-3 mr-2" />

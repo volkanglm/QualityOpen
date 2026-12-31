@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
+import { useT } from "@/hooks/useT";
 import type { Code, Segment } from '@/types';
 import { useVisualThemeStore } from "@/store/visualTheme.store";
 
@@ -9,6 +10,7 @@ interface SubCodeDistributionProps {
 }
 
 export function SubCodeDistribution({ codes, segments }: SubCodeDistributionProps) {
+    const t = useT();
     const { getCodeColor } = useVisualThemeStore();
 
     const { data, activeChildNames, childColors } = useMemo(() => {
@@ -59,7 +61,7 @@ export function SubCodeDistribution({ codes, segments }: SubCodeDistributionProp
     if (data.length === 0) {
         return (
             <div className="h-full w-full flex items-center justify-center text-[11px] text-[var(--text-muted)] p-6 text-center">
-                Alt kod hiyerarşisi bulunamadı. İçeriğe kod grupları atamaya başlayın.
+                {t("analysis.noSubcodes")}
             </div>
         );
     }

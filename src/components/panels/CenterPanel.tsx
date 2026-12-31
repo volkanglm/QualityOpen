@@ -1151,11 +1151,12 @@ function RetrievalView({
   onSetLogic: (logic: "AND" | "OR") => void;
 }) {
   const t = useT();
+  const language = useAppStore((s) => s.language);
   const filteredCodes = codes.filter((c) => codeIds.includes(c.id));
 
   const formatDate = (ts: number) => {
     const d = new Date(ts);
-    return d.toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" });
+    return d.toLocaleDateString(language, { day: "numeric", month: "short", year: "numeric" });
   };
 
   return (
@@ -1493,7 +1494,7 @@ function DocHeader({
             variant={notesOpen ? "primary" : "ghost"}
             className="h-6 gap-1 text-[11px]"
             onClick={onToggleNotes}
-            title="Notlar"
+            title={t("center.notes")}
           >
             <StickyNote className="h-3 w-3" />
             {notesCount}

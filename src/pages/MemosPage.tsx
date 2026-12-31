@@ -13,7 +13,7 @@ type MemoFilter = "all" | "codes" | "segments" | "general";
 
 export function MemosPage() {
   const t = useT();
-  const { activeProjectId } = useAppStore();
+  const { activeProjectId, language } = useAppStore();
   const { memos, codes, segments, createMemo, updateMemo, deleteMemo } = useProjectStore();
 
   const [activeMemoId, setActiveMemoId] = useState<string | null>(null);
@@ -164,7 +164,7 @@ export function MemosPage() {
                   </p>
                   <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                     <span className="text-[10px] text-[var(--color-text-muted)]">
-                      {formatDate(memo.updatedAt)}
+                      {formatDate(memo.updatedAt, language)}
                     </span>
                     {memoCodes.slice(0, 3).map((c) => (
                       <span

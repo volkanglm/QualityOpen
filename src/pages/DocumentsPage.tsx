@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { motion, AnimatePresence, type Variants } from "framer-motion";
 import { FileText, Plus, Search, Upload, MoreHorizontal, Trash2, Edit3 } from "lucide-react";
+import { useT } from "@/hooks/useT";
 import { useAppStore } from "@/store/app.store";
 import { useProjectStore } from "@/store/project.store";
 import { Button } from "@/components/ui/Button";
@@ -32,6 +33,7 @@ const itemVariants: Variants = {
 };
 
 export function DocumentsPage() {
+  const t = useT();
   const { activeProjectId, setActiveView, setActiveDocument } = useAppStore();
   const { documents, createDocument, deleteDocument } = useProjectStore();
 
@@ -49,10 +51,10 @@ export function DocumentsPage() {
     const types = [...new Set(allProjectDocs.map((d) => d.type))];
     const tags = [...new Set(allProjectDocs.flatMap((d) => d.tags))];
     return [
-      { key: "type", label: "Tür", values: types },
-      ...(tags.length > 0 ? [{ key: "tags", label: "Etiket", values: tags }] : []),
+      { key: "type", label: t("docs.fieldType"), values: types },
+      ...(tags.length > 0 ? [{ key: "tags", label: t("docs.fieldTags"), values: tags }] : []),
     ];
-  }, [allProjectDocs]);
+  }, [allProjectDocs, t]);
 
   const projectDocs = allProjectDocs
     .filter(
@@ -247,6 +249,7 @@ function DocumentCard({
   isMenuOpen: boolean;
   onMenuToggle: () => void;
 }) {
+  const language = useAppStore((st) => st.language);
   const typeInfo = DOC_TYPES.find((t) => t.value === doc.type) ?? DOC_TYPES[2];
   const words = doc.wordCount ?? countWords(doc.content);
 
@@ -320,7 +323,7 @@ function DocumentCard({
         <div className="flex items-center gap-2 text-[10px] text-[var(--color-text-muted)]">
           <span>{words} words</span>
           <span>·</span>
-          <span>{formatDate(doc.updatedAt)}</span>
+          <span>{formatDate(doc.updatedAt, language)}</span>
         </div>
       </div>
     </motion.div>

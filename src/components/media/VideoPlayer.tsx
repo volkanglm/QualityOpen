@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Play, Pause, Volume2, VolumeX, Bookmark, RotateCcw } from "lucide-react";
+import { useT } from "@/hooks/useT";
 import { formatVideoTime } from "@/lib/utils";
 import type { Segment, Code } from "@/types";
 
@@ -126,6 +127,7 @@ export function VideoPlayer({
   onAddTimestamp,
   onDurationChange,
 }: VideoPlayerProps) {
+  const t = useT();
   const videoRef    = useRef<HTMLVideoElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
 
@@ -227,10 +229,10 @@ export function VideoPlayer({
         </div>
         <div className="text-center">
           <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
-            Video yüklenemedi
+            {t("media.videoError")}
           </p>
           <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
-            Blob URL geçersiz. Dosyayı yeniden içe aktarın.
+            {t("media.videoErrorHint")}
           </p>
         </div>
       </div>
@@ -365,7 +367,7 @@ export function VideoPlayer({
               className="absolute right-0 top-full mt-0.5 text-[9px]"
               style={{ color: "var(--text-disabled)" }}
             >
-              Çift tıkla → damga ekle
+              {t("media.stampHint")}
             </p>
           )}
         </div>
@@ -452,7 +454,7 @@ export function VideoPlayer({
             }
           >
             <Bookmark className="h-3 w-3" />
-            Damga Ekle
+            {t("media.addStamp")}
           </motion.button>
         </div>
       </div>

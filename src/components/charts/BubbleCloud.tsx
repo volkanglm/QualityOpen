@@ -2,6 +2,7 @@ import { useMemo, useRef, useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { Code } from "@/types";
 import { Download } from "lucide-react";
+import { useT } from "@/hooks/useT";
 import { useVisualThemeStore } from "@/store/visualTheme.store";
 
 export interface BubbleItem {
@@ -101,6 +102,7 @@ interface BubbleCloudProps {
 }
 
 export function BubbleCloud({ items, zoom = 1.0 }: BubbleCloudProps) {
+  const t = useT();
   const containerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 600, height: 420 });
   const [hovered, setHovered] = useState<string | null>(null);
@@ -148,7 +150,7 @@ export function BubbleCloud({ items, zoom = 1.0 }: BubbleCloudProps) {
       {items.length === 0 ? (
         <div className="flex h-full items-center justify-center">
           <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-            Henüz kod uygulanmadı.
+            {t("analysis.noCodesApplied")}
           </p>
         </div>
       ) : (

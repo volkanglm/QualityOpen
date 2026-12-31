@@ -33,7 +33,7 @@ export function ImageViewer({ src }: ImageViewerProps) {
     return (
       <div className="flex h-full items-center justify-center">
         <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-          Görüntü yüklenemedi.
+          {t("media.imageError")}
         </p>
       </div>
     );

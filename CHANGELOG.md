@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.5.2] - 2026-12-31
+
+### Fixed
+- Saturation chart, filters, media viewers and several tooltips showed Turkish text in every interface language; they are now translated in all 8 languages
+- Dates in the Memos page, document list and segment retrieval now follow the selected interface language
+- Network graph: zoom buttons were white-on-white in dark mode and covered the "Theory Engine" label
+- Network graph: connections between co-occurring codes were never drawn, and related codes were not clustered
+
 ## [1.5.1] - 2026-11-24
 
 ### Added
