@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, ChevronDown, Filter } from "lucide-react";
+import { useT } from "@/hooks/useT";
 
 /** A single active filter */
 export interface FilterChip {
@@ -22,10 +23,10 @@ interface FilterBarProps {
 type DropdownStep = "field" | "operator" | "value";
 
 const OPERATORS = [
-    { key: "equals", label: "Eşittir" },
-    { key: "not_equals", label: "Eşit Değil" },
-    { key: "contains", label: "İçerir" },
-];
+    { key: "equals", labelKey: "filter.opEquals" },
+    { key: "not_equals", labelKey: "filter.opNotEquals" },
+    { key: "contains", labelKey: "filter.opContains" },
+] as const;
 
 /**
  * Linear-style filter bar with chip-based filters.
@@ -33,6 +34,7 @@ const OPERATORS = [
  * Active filters are displayed as removable chips.
  */
 export function FilterBar({ fields, filters, onChange }: FilterBarProps) {
+    const t = useT();
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const [step, setStep] = useState<DropdownStep>("field");
     const [selectedField, setSelectedField] = useState<string | null>(null);
@@ -73,7 +75,10 @@ export function FilterBar({ fields, filters, onChange }: FilterBarProps) {
     };
 
     const fieldMeta = (key: string) => fields.find((f) => f.key === key);
-    const opLabel = (key: string) => OPERATORS.find((o) => o.key === key)?.label ?? key;
+    const opLabel = (key: string) => {
+        const op = OPERATORS.find((o) => o.key === key);
+        return op ? t(op.labelKey) : key;
+    };
 
     const currentField = selectedField ? fieldMeta(selectedField) : null;
 
@@ -82,7 +87,7 @@ export function FilterBar({ fields, filters, onChange }: FilterBarProps) {
             case "field":
                 return fields.map((f) => ({ key: f.key, label: f.label }));
             case "operator":
-                return OPERATORS;
+                return OPERATORS.map((o) => ({ key: o.key, label: t(o.labelKey) }));
             case "value":
                 return currentField?.values.map((v) => ({ key: v, label: v })) ?? [];
             default:
@@ -176,9 +181,9 @@ export function FilterBar({ fields, filters, onChange }: FilterBarProps) {
                                 className="px-2 py-1 text-[10px] font-semibold uppercase tracking-widest border-b mb-1"
                                 style={{ color: "var(--text-muted)", borderColor: "var(--border-subtle)" }}
                             >
-                                {step === "field" && "Alan Seç"}
-                                {step === "operator" && `${currentField?.label ?? ""} → Koşul`}
-                                {step === "value" && `${currentField?.label ?? ""} → Değer`}
+                                {step === "field" && t("filter.selectField")}
+                                {step === "operator" && `${currentField?.label ?? ""} → ${t("filter.condition")}`}
+                                {step === "value" && `${currentField?.label ?? ""} → ${t("filter.value")}`}
                             </div>
 
                             {getDropdownItems().map((item) => (
@@ -197,7 +202,7 @@ export function FilterBar({ fields, filters, onChange }: FilterBarProps) {
                                     className="px-3 py-2 text-xs"
                                     style={{ color: "var(--text-muted)" }}
                                 >
-                                    Seçenek yok
+                                    {t("filter.noOptions")}
                                 </div>
                             )}
                         </motion.div>
@@ -212,7 +217,7 @@ export function FilterBar({ fields, filters, onChange }: FilterBarProps) {
                     className="text-[11px] transition-colors hover:underline"
                     style={{ color: "var(--text-muted)" }}
                 >
-                    Temizle
+                    {t("filter.clear")}
                 </button>
             )}
         </div>

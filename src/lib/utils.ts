@@ -5,8 +5,8 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function formatDate(timestamp: number): string {
-  return new Intl.DateTimeFormat("tr-TR", {
+export function formatDate(timestamp: number, language: string): string {
+  return new Intl.DateTimeFormat(language, {
     day: "numeric",
     month: "short",
     year: "numeric",

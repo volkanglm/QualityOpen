@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { useT } from "@/hooks/useT";
 
 interface ImportProgressProps {
     fileName?: string;
@@ -11,6 +12,7 @@ interface ImportProgressProps {
  * Shows an animated spinner or a progress bar with the file name.
  */
 export function ImportProgress({ fileName, progress }: ImportProgressProps) {
+    const t = useT();
     const isIndeterminate = progress === undefined;
 
     return (
@@ -59,7 +61,7 @@ export function ImportProgress({ fileName, progress }: ImportProgressProps) {
 
             <div className="flex-1 min-w-0">
                 <p className="text-[12px] font-medium truncate" style={{ color: "var(--text-primary)" }}>
-                    {fileName ? `İçe aktarılıyor: ${fileName}` : "Dosya işleniyor…"}
+                    {fileName ? `${t("import.importing")} ${fileName}` : t("import.processing")}
                 </p>
 
                 {/* Progress bar (determinate mode only) */}

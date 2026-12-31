@@ -60,7 +60,7 @@ export function OfflineBadge() {
                 }}
               >
                 <p className="text-[11px] leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                  Verileriniz yerel olarak güvende. İnternet bağlantısı sağlandığında otomatik olarak senkronize edilecek.
+                  {t("offline.tooltip")}
                 </p>
               </motion.div>
             )}

@@ -593,7 +593,7 @@ export function CommandPalette() {
                 style={{ color: "var(--code-2)" }}
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                {provider === "anthropic" ? "Anthropic" : "OpenAI"} bağlı
+                {provider === "anthropic" ? "Anthropic" : "OpenAI"} {t("cmd.connected")}
               </span>
             ) : (
               <span className="text-[10px]" style={{ color: "var(--text-disabled)" }}>

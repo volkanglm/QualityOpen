@@ -80,7 +80,15 @@ export function computeGraphData(
 
     for (let i = 0; i < 200; i++) simulation.tick();
 
-    return { nodes, edges };
+    // forceLink replaces source/target ids with node objects; React Flow needs the ids back.
+    const plainEdges: GraphEdge[] = edges.map((e) => ({
+        id: e.id,
+        source: e.source.id,
+        target: e.target.id,
+        weight: e.weight,
+    }));
+
+    return { nodes, edges: plainEdges };
 }
 
 /**

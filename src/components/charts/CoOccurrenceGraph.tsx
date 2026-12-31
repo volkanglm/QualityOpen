@@ -194,7 +194,7 @@ function CoOccurrenceGraphInner({ codes, segments }: CoOccurrenceGraphProps) {
         style: {
           stroke: "var(--border-strong)",
           strokeWidth: 1 + e.weight * 0.5,
-          opacity: 0.4
+          opacity: 0.6
         },
       }));
 
@@ -229,7 +229,7 @@ function CoOccurrenceGraphInner({ codes, segments }: CoOccurrenceGraphProps) {
         style: {
           ...edge.style,
           stroke: edge.source === hoveredNodeId || edge.target === hoveredNodeId ? "var(--text-secondary)" : "var(--border-strong)",
-          opacity: edge.source === hoveredNodeId || edge.target === hoveredNodeId ? 0.8 : 0.2,
+          opacity: edge.source === hoveredNodeId || edge.target === hoveredNodeId ? 0.9 : 0.6,
         },
       }))
     );
@@ -261,7 +261,7 @@ function CoOccurrenceGraphInner({ codes, segments }: CoOccurrenceGraphProps) {
     return (
       <div className="flex flex-col items-center justify-center h-full gap-4 text-[var(--text-muted)] italic">
         <Sparkles className="h-8 w-8 opacity-20" />
-        <p className="text-sm">{t("analysis.interactiveNodeAnalysis")} için daha fazla kod gerekli.</p>
+        <p className="text-sm">{t("analysis.needMoreCodes")}</p>
       </div>
     );
   }
@@ -295,7 +295,16 @@ function CoOccurrenceGraphInner({ codes, segments }: CoOccurrenceGraphProps) {
         maxZoom={4}
       >
         <Background color="var(--border)" gap={20} size={1} />
-        <Controls showInteractive={false} className="!bg-[var(--surface)] !border-[var(--border)] !fill-[var(--text-primary)]" />
+        <Controls
+          showInteractive={false}
+          style={{
+            "--xy-controls-button-background-color": "var(--bg-secondary)",
+            "--xy-controls-button-background-color-hover": "var(--bg-tertiary)",
+            "--xy-controls-button-color": "var(--text-primary)",
+            "--xy-controls-button-color-hover": "var(--text-primary)",
+            "--xy-controls-button-border-color": "var(--border)",
+          } as React.CSSProperties}
+        />
 
         {/* Top Control Panel */}
         <Panel position="top-right" className="flex flex-col gap-2">
@@ -445,7 +454,7 @@ function CoOccurrenceGraphInner({ codes, segments }: CoOccurrenceGraphProps) {
           )}
         </AnimatePresence>
 
-        <Panel position="bottom-left" className="mb-4 ml-2 pointer-events-none">
+        <Panel position="bottom-left" className="mb-4 !ml-14 pointer-events-none">
           <div className="flex flex-col gap-1">
             <h4 className="text-[11px] font-bold uppercase tracking-tighter text-[var(--text-primary)] flex items-center gap-2">
               <Sparkles className="h-3 w-3 text-yellow-500/50" />

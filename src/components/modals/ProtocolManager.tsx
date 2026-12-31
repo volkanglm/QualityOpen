@@ -171,7 +171,7 @@ export function ProtocolManager({ open, onClose }: ProtocolManagerProps) {
                   </span>
                 </div>
                 <p className="text-[11px] text-[var(--text-muted)] line-clamp-1 italic">
-                  Kaydedilmemiş değişiklikler içeriyor olabilir...
+                  {t("protocol.maybeUnsaved")}
                 </p>
               </button>
 

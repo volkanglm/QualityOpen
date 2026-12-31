@@ -67,7 +67,7 @@ export function SaturationChart() {
       <div className="flex flex-col items-center justify-center py-12 text-center border-2 border-dashed border-[var(--border-subtle)] rounded-xl">
         <TrendingDown className="h-8 w-8 mb-3 text-[var(--text-disabled)]" />
         <p className="text-xs text-[var(--text-muted)] max-w-xs">
-          Veri doygunluğunu izlemek için önce belgelerinizi kodlamaya başlayın.
+          {t("saturation.empty")}
         </p>
       </div>
     );
@@ -78,22 +78,22 @@ export function SaturationChart() {
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-sm font-semibold flex items-center gap-2">
-            Veri Doygunluğu Radarı (Saturation Tracker)
+            {t("saturation.title")}
             {isSaturated && (
               <span className="px-2 py-0.5 rounded-full bg-green-500/10 text-green-500 text-[10px] font-bold uppercase tracking-wider border border-green-500/20">
-                Doygunluğa Yakın
+                {t("saturation.near")}
               </span>
             )}
           </h3>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            Yeni kod keşif hızını belgelere göre takip edin. (APA JARS-Qual)
+            {t("saturation.subtitle")}
           </p>
         </div>
         
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
             <div className="w-3 h-3 rounded-full bg-blue-500" />
-            <span className="text-[10px] text-[var(--text-muted)] uppercase font-bold">Yeni Kodlar</span>
+            <span className="text-[10px] text-[var(--text-muted)] uppercase font-bold">{t("saturation.newCodes")}</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="w-3 h-3 rounded-full bg-zinc-700" />
@@ -138,6 +138,7 @@ export function SaturationChart() {
             <Area 
               type="monotone" 
               dataKey="totalCodes" 
+              name={t("saturation.cumulative")}
               stroke="#3f3f46" 
               fill="transparent" 
               strokeWidth={2}
@@ -146,6 +147,7 @@ export function SaturationChart() {
             <Area 
               type="monotone" 
               dataKey="newCodes" 
+              name={t("saturation.newCodes")}
               stroke="#3b82f6" 
               fillOpacity={1} 
               fill="url(#colorNew)" 
@@ -159,11 +161,11 @@ export function SaturationChart() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)]">
-          <span className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Toplam Kod</span>
+          <span className="text-[10px] uppercase font-bold text-[var(--text-muted)]">{t("saturation.totalCodes")}</span>
           <p className="text-2xl font-bold mt-1">{chartData[chartData.length - 1]?.totalCodes || 0}</p>
         </div>
         <div className="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)]">
-          <span className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Son Belge Yeni Kod</span>
+          <span className="text-[10px] uppercase font-bold text-[var(--text-muted)]">{t("saturation.lastDocNew")}</span>
           <p className="text-2xl font-bold mt-1 text-blue-500">{chartData[chartData.length - 1]?.newCodes || 0}</p>
         </div>
         <div className="p-4 rounded-xl border border-blue-500/20 bg-blue-500/5 flex items-start gap-3">
