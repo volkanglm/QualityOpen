@@ -130,6 +130,9 @@ jobs:
       - name: Upload macOS release assets
         uses: softprops/action-gh-release@v3
         with:
+          # Keep the release hidden until every platform is uploaded; the
+          # publish-release job makes it public together with latest.json.
+          draft: true
           files: |
             src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
             src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz
@@ -219,6 +222,9 @@ jobs:
       - name: Upload Windows release assets
         uses: softprops/action-gh-release@v3
         with:
+          # Keep the release hidden until every platform is uploaded; the
+          # publish-release job makes it public together with latest.json.
+          draft: true
           files: |
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/nsis/*.nsis.zip
