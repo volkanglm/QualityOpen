@@ -3,6 +3,7 @@ use std::net::TcpListener;
 use tauri::{AppHandle, Emitter};
 
 mod local_http;
+mod secrets;
 
 #[cfg(target_os = "macos")]
 mod bookmarks;
@@ -12,7 +13,11 @@ mod bookmarks;
 /// port being in TIME_WAIT after a previous auth attempt.
 /// When the OAuth callback arrives, emits "oauth-callback" with the full URL.
 #[tauri::command]
-fn start_oauth_listener(app: AppHandle) -> Result<u16, String> {
+fn start_oauth_listener(
+    app: AppHandle,
+    success_title: String,
+    success_body: String,
+) -> Result<u16, String> {
     use std::net::SocketAddr;
 
     // Bind to port 0 — the OS picks a free port reliably, no TIME_WAIT issues
@@ -43,12 +48,7 @@ fn start_oauth_listener(app: AppHandle) -> Result<u16, String> {
             // receives oauth-callback before the auth window closes.
             let _ = app.emit("oauth-callback", callback_url);
 
-            let html = "\
-                <html><head><title>QualityOpen</title></head>\
-                <body style=\"font-family:system-ui;text-align:center;padding-top:80px;background:#09090b;color:#fafafa\">\
-                <h2 style=\"font-weight:600\">✓ Giriş başarılı</h2>\
-                <p style=\"color:#a1a1aa\">QualityOpen'a dönebilirsiniz. Bu sekmeyi kapatabilirsiniz.</p>\
-                </body></html>";
+            let html = oauth_success_page(&success_title, &success_body);
 
             let _ = write!(
                 stream,
@@ -60,6 +60,27 @@ fn start_oauth_listener(app: AppHandle) -> Result<u16, String> {
     });
 
     Ok(port)
+}
+
+/// Page shown in the browser once Google redirects back. The texts come from the
+/// UI so they match the selected language.
+fn oauth_success_page(title: &str, body: &str) -> String {
+    format!(
+        "<html><head><title>QualityOpen</title></head>\
+         <body style=\"font-family:system-ui;text-align:center;padding-top:80px;background:#09090b;color:#fafafa\">\
+         <h2 style=\"font-weight:600\">✓ {}</h2>\
+         <p style=\"color:#a1a1aa\">{}</p>\
+         </body></html>",
+        escape_html(title),
+        escape_html(body)
+    )
+}
+
+fn escape_html(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 // ─── Security helpers ─────────────────────────────────────────────────────────
@@ -290,6 +311,9 @@ pub fn run() {
             read_file_base64,
             native_http,
             exchange_google_code,
+            secrets::keyring_set,
+            secrets::keyring_get,
+            secrets::keyring_delete,
             local_http::local_http,
             local_http::local_http_stream,
             local_http::local_ai_health,
@@ -300,4 +324,17 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn oauth_page_shows_texts_and_escapes_html() {
+        let page = oauth_success_page("Signed in", "<script>x</script>");
+        assert!(page.contains("✓ Signed in"));
+        assert!(page.contains("&lt;script&gt;"));
+        assert!(!page.contains("<script>"));
+    }
 }

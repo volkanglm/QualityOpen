@@ -5,12 +5,13 @@ import type { Code } from "@/types";
 import { Download, Sparkles, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { askAi } from "@/lib/ai";
+import { qmarsSynthesisPrompt } from "@/lib/ai/synthesisPrompts";
 import { useSettingsStore } from "@/store/settings.store";
 import { useT } from "@/hooks/useT";
 export function QmarsTable({ codes }: { codes: Code[] }) {
     const t = useT();
     const { documents, segments, syntheses, upsertSynthesis } = useProjectStore();
-    const { activeProjectId } = useAppStore();
+    const { activeProjectId, language } = useAppStore();
     const { getActiveKey } = useSettingsStore();
 
     const [generatingId, setGeneratingId] = useState<string | null>(null);
@@ -45,12 +46,8 @@ export function QmarsTable({ codes }: { codes: Code[] }) {
                 return `- [${docName}]: "${s.text}"`;
             }).join("\n");
 
-            const systemPrompt = `Sen APA JARS QMARS (Qualitative Meta-Analysis Reporting Standards) standartlarına hakim bir uzmansın.
-Görevin: Aşağıda "${code.name}" teması altında farklı birincil araştırmalardan (çalışmalardan) elde edilen bulgular verilmiştir.
-Bu bulguları sentezleyerek üst düzey (meta-level) bir açıklama yaz. Bu açıklama, alıntıların ortak noktalarını, farklılıklarını ve genel temayı özetlemelidir.
-Sentez metni kısa, öz ve akademik dilde olmalıdır (3-5 cümle). Doğrudan sentez metnine başla.`;
-
-            const reply = await askAi(key, [{ role: "user", content: `Lütfen şu bulguları sentezle:\n\n${contextText}` }], systemPrompt);
+            const prompt = qmarsSynthesisPrompt(language, code.name, contextText);
+            const reply = await askAi(key, [{ role: "user", content: prompt.user }], prompt.system);
 
             upsertSynthesis({
                 projectId: activeProjectId,
@@ -70,7 +67,7 @@ Sentez metni kısa, öz ve akademik dilde olmalıdır (3-5 cümle). Doğrudan se
         // Build HTML table for export
         let htmlContent = `
         <!DOCTYPE html>
-        <html lang="tr">
+        <html lang="${language}">
         <head>
             <meta charset="UTF-8">
             <title>${t("qmars.title")}</title>

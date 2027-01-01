@@ -678,7 +678,7 @@ export function LeftPanel() {
                                         icon={<UserCheck className="h-3 w-3 text-green-500" />}
                                         label={t("left.memberCheck")}
                                         onClick={() => {
-                                          exportMemberCheckHTML(doc, codes, segments);
+                                          exportMemberCheckHTML(doc, codes, segments, useAppStore.getState().language);
                                           setContextMenu(null);
                                           setContextMenuPos(null);
                                         }}

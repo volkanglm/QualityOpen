@@ -1,4 +1,6 @@
 import html2canvas from "html2canvas";
+import { t } from "@/lib/i18n";
+import { useAppStore } from "@/store/app.store";
 
 export async function exportElementAsImage(
     element: HTMLElement | null,
@@ -79,7 +81,7 @@ export async function exportElementAsImage(
                 await writeFile(path, binaryData);
 
                 const { useToastStore } = await import("@/store/toast.store");
-                useToastStore.getState().push("Grafik başarıyla kaydedildi.", "success");
+                useToastStore.getState().push(t("export.chartSaved", useAppStore.getState().language), "success");
                 return;
             }
         } catch (tauriErr) {

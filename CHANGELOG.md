@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Fixed
+- API keys for AI features were lost when the app was closed; they are now kept in the macOS Keychain / Windows Credential Manager, and a message appears if saving fails
+- Excel, CSV, Word and member-check exports had Turkish headings and dates in every interface language; they now follow the selected language
+- AI syntheses were always written in Turkish; they now use the interface language
+- The browser page shown after Google sign-in and several error messages were Turkish only
+- Names and quotes are now escaped in the member-check HTML report
+
+### Security
+- Google and Firebase session tokens moved from obfuscated local storage to the OS credential store; existing tokens are moved automatically
+
+### Internal
+- A GitHub release stays a draft until the macOS, Windows and updater files are all uploaded
+- CI also runs the Rust tests on Windows
+
 ## [1.5.2] - 2026-12-31
 
 ### Fixed

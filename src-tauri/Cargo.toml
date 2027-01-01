@@ -33,8 +33,13 @@ tauri-plugin-os = "2"
 
 # macOS security-scoped bookmarks (Mac App Store sandbox: persist folder access across launches)
 [target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3.6", default-features = false, features = ["apple-native"] }
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", features = ["NSURL", "NSString", "NSData", "NSError", "NSArray"] }
+
+# Windows Credential Manager (API keys and sign-in tokens)
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring = { version = "3.6", default-features = false, features = ["windows-native"] }
 
 [features]
 appstore = []
