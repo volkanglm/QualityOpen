@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { Sparkles, ChevronRight, MoreHorizontal, Edit3, Wand2, Search, Loader2 } from "lucide-react";
 import { SegmentDrawer } from "./SegmentDrawer";
 import { askAi } from "@/lib/ai";
+import { codeSynthesisPrompt } from "@/lib/ai/synthesisPrompts";
 import { useAppStore } from "@/store/app.store";
 import { useSettingsStore } from "@/store/settings.store";
 import { useProjectStore } from "@/store/project.store";
@@ -66,12 +67,13 @@ export function SynthesisGrid({ codes }: { codes: Code[] }) {
 
         try {
             const contextText = cellSegments.map(s => `- "${s.text}"`).join("\n");
-            const systemPrompt = `Sen nitel araştırma verisi analizi konusunda uzman bir yardımcısın.
-Aşağıda belirli bir kod ("${code.name}")${propertyKey ? ` ve belirli bir değişken grubu ("${propertyKey}: ${propertyValue}")` : ""} altında toplanmış alıntıları verilmiştir.
-Görevin: Bu alıntıları sentezleyerek, araştırmacının raporunda doğrudan kullanabileceği, analitik, öz ve akıcı bir parantez içi özet (3-5 cümle) yazmaktır. 
-Dilin akademik ve profesyonel olmalı. Metne doğrudan başla, giriş cümlesi (örn. "İşte özet:") kullanma.`;
-
-            const reply = await askAi(key, [{ role: "user", content: `Lütfen şu alıntıları sentezle:\n\n${contextText}` }], systemPrompt);
+            const prompt = codeSynthesisPrompt(
+                useAppStore.getState().language,
+                code.name,
+                contextText,
+                propertyKey && propertyValue ? { key: propertyKey, value: propertyValue } : undefined,
+            );
+            const reply = await askAi(key, [{ role: "user", content: prompt.user }], prompt.system);
 
             upsertSynthesis({
                 projectId: activeProjectId,

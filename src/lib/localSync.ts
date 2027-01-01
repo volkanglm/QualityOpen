@@ -1,5 +1,7 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
+import { t } from "@/lib/i18n";
+import { useAppStore } from "@/store/app.store";
 import {
     writeTextFile,
     mkdir,
@@ -54,7 +56,7 @@ export async function pickLocalSyncFolder(): Promise<string | null> {
     const selected = await open({
         directory: true,
         multiple: false,
-        title: "Senkronizasyon Klasörü Seçin",
+        title: t("sync.pickFolder", useAppStore.getState().language),
     });
 
     if (typeof selected === "string") {

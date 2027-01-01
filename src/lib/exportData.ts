@@ -1,5 +1,7 @@
 import * as XLSX from "xlsx";
-import type { Project, Document as QDoc, Code, Segment } from "@/types";
+import type { Project, Document as QDoc, Code, Segment, Language, AuditLogEntry } from "@/types";
+import { t, type TranslationKey } from "@/lib/i18n";
+import { useAppStore } from "@/store/app.store";
 
 // ─── Shared types ─────────────────────────────────────────────────────────────
 
@@ -11,6 +13,26 @@ export interface ExportPayload {
   syntheses?: import("@/types").Synthesis[];
   auditLog?: import("@/types").AuditLogEntry[];
   includeContextPadding?: boolean;
+  /** Language of headings, labels and dates in the exported file */
+  language: Language;
+}
+
+type Translate = (key: TranslationKey) => string;
+
+function translator(language: Language): Translate {
+  return (key) => t(key, language);
+}
+
+const ACTION_LABELS: Partial<Record<AuditLogEntry["action"], TranslationKey>> = {
+  CREATE_CODE: "export.actionCreate",
+  UPDATE_CODE: "export.actionUpdate",
+  DELETE_CODE: "export.actionDelete",
+  MOVE_CODE: "export.actionMove",
+};
+
+function actionLabel(action: AuditLogEntry["action"], tr: Translate): string {
+  const key = ACTION_LABELS[action];
+  return key ? tr(key) : action;
 }
 
 // ─── Formatting helpers ───────────────────────────────────────────────────────
@@ -31,8 +53,7 @@ export function getPaddedContext(content: string, start: number, end: number, or
   return `${cleanPrefix}${originalText.replace(/\n/g, " ")}${cleanSuffix}`;
 }
 
-export function getCitation(doc: QDoc | undefined): string {
-  if (!doc) return "Bilinmeyen Kaynak";
+export function getCitation(doc: QDoc): string {
   const parts = [doc.name];
   if (doc.metadata) {
       const pid = doc.metadata["Participant ID"] || doc.metadata["Katılımcı ID"] || doc.metadata["Participant"] || doc.metadata["Katılımcı"];
@@ -88,76 +109,78 @@ function autoWidth(ws: XLSX.WorkSheet, data: Record<string, unknown>[]) {
 // ─── CSV export ───────────────────────────────────────────────────────────────
 
 export async function exportCSV(payload: ExportPayload): Promise<void> {
+  const tr = translator(payload.language);
   const rows = buildCodeRows(payload);
   const ws = XLSX.utils.json_to_sheet(rows);
   autoWidth(ws, rows);
   const csv = XLSX.utils.sheet_to_csv(ws);
   triggerDownload(
     new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }),
-    `${sanitize(payload.project.name)}_kodlar.csv`,
+    `${sanitize(payload.project.name)}_${tr("export.fileCodes")}.csv`,
   );
 }
 
 // ─── Excel export ─────────────────────────────────────────────────────────────
 
 export async function exportExcel(payload: ExportPayload): Promise<void> {
+  const tr = translator(payload.language);
   const wb = XLSX.utils.book_new();
 
   // ── Sheet 1: Codes & Quotes (code-centric) ──
   const codeRows = buildCodeRows(payload);
-  const ws1 = XLSX.utils.json_to_sheet(codeRows.length ? codeRows : [{ Bilgi: "Segment bulunamadı" }]);
+  const ws1 = XLSX.utils.json_to_sheet(codeRows.length ? codeRows : [{ [tr("export.info")]: tr("export.noSegments") }]);
   autoWidth(ws1, codeRows);
   styleHeaderRow(ws1, codeRows.length ? Object.keys(codeRows[0]) : []);
-  XLSX.utils.book_append_sheet(wb, ws1, "Kodlar ve Alıntılar");
+  XLSX.utils.book_append_sheet(wb, ws1, tr("export.sheetCodes"));
 
   // ── Sheet 2: Code Tree ──
   const hierarchyRows = buildHierarchyRows(payload);
-  const ws2 = XLSX.utils.json_to_sheet(hierarchyRows.length ? hierarchyRows : [{ Bilgi: "Hiyerarşi yok" }]);
+  const ws2 = XLSX.utils.json_to_sheet(hierarchyRows.length ? hierarchyRows : [{ [tr("export.info")]: tr("export.noHierarchy") }]);
   autoWidth(ws2, hierarchyRows);
   styleHeaderRow(ws2, hierarchyRows.length ? Object.keys(hierarchyRows[0]) : []);
-  XLSX.utils.book_append_sheet(wb, ws2, "Kod Ağacı");
+  XLSX.utils.book_append_sheet(wb, ws2, tr("export.sheetTree"));
 
   // ── Sheet 3: Documents ──
   const docRows = payload.documents.map((d) => ({
-    "Belge Adı": d.name,
-    "Tür": d.type,
-    "Format": d.format ?? "text",
-    "Kelime Sayısı": d.wordCount ?? 0,
-    "Segment Sayısı": payload.segments.filter((s) => s.documentId === d.id).length,
+    [tr("export.colDocument")]: d.name,
+    [tr("export.colType")]: d.type,
+    [tr("export.colFormat")]: d.format ?? "text",
+    [tr("export.colWords")]: d.wordCount ?? 0,
+    [tr("export.colSegments")]: payload.segments.filter((s) => s.documentId === d.id).length,
   }));
-  const ws3 = XLSX.utils.json_to_sheet(docRows.length ? docRows : [{ Bilgi: "Belge bulunamadı" }]);
+  const ws3 = XLSX.utils.json_to_sheet(docRows.length ? docRows : [{ [tr("export.info")]: tr("export.noDocuments") }]);
   autoWidth(ws3, docRows);
   styleHeaderRow(ws3, docRows.length ? Object.keys(docRows[0]) : []);
-  XLSX.utils.book_append_sheet(wb, ws3, "Belgeler");
+  XLSX.utils.book_append_sheet(wb, ws3, tr("export.sheetDocuments"));
 
   // ── Sheet 4: AI Syntheses ──
   if (payload.syntheses && payload.syntheses.length > 0) {
     const synthRows = payload.syntheses.map((s) => {
       const code = payload.codes.find(c => c.id === s.codeId);
       return {
-        "Kod Adı": code?.name ?? "Bilinmeyen Kod",
-        "Özellik/Değişken": s.propertyKey ? `${s.propertyKey}: ${s.propertyValue}` : "Tüm Belgeler",
-        "Sentez Metni": s.content,
-        "Güncellenme": new Date(s.updatedAt).toLocaleDateString("tr-TR"),
+        [tr("export.colCode")]: code?.name ?? tr("export.unknownCode"),
+        [tr("export.colProperty")]: s.propertyKey ? `${s.propertyKey}: ${s.propertyValue}` : tr("export.allDocuments"),
+        [tr("export.colSynthesis")]: s.content,
+        [tr("export.colUpdated")]: new Date(s.updatedAt).toLocaleDateString(payload.language),
       };
     });
     const ws4 = XLSX.utils.json_to_sheet(synthRows);
     autoWidth(ws4, synthRows);
     styleHeaderRow(ws4, Object.keys(synthRows[0]));
-    XLSX.utils.book_append_sheet(wb, ws4, "AI Sentezleri");
+    XLSX.utils.book_append_sheet(wb, ws4, tr("export.sheetSyntheses"));
   }
 
   // ── Sheet 5: Audit Log ──
   if (payload.auditLog && payload.auditLog.length > 0) {
     const auditRows = [...payload.auditLog].sort((a, b) => b.timestamp - a.timestamp).map((log) => ({
-      "Tarih/Saat": new Date(log.timestamp).toLocaleString("tr-TR"),
-      "İşlem (Action)": log.action,
-      "Detaylar": log.details,
+      [tr("export.colDateTime")]: new Date(log.timestamp).toLocaleString(payload.language),
+      [tr("export.colAction")]: actionLabel(log.action, tr),
+      [tr("export.colDetails")]: log.details,
     }));
     const ws5 = XLSX.utils.json_to_sheet(auditRows);
     autoWidth(ws5, auditRows);
     styleHeaderRow(ws5, Object.keys(auditRows[0]));
-    XLSX.utils.book_append_sheet(wb, ws5, "İşlem Geçmişi");
+    XLSX.utils.book_append_sheet(wb, ws5, tr("export.sheetAudit"));
   }
 
   try {
@@ -186,7 +209,13 @@ export async function exportWordAPA7(payload: ExportPayload): Promise<void> {
     convertInchesToTwip,
   } = await import("docx");
 
-  const { project, documents, codes, segments } = payload;
+  const { project, documents, codes, segments, language } = payload;
+  const tr = translator(language);
+  const fillCounts = (text: string) =>
+    text
+      .replace("{codes}", String(codes.length))
+      .replace("{segments}", String(segments.length))
+      .replace("{documents}", String(documents.length));
 
   const MARGIN = convertInchesToTwip(1);  // 1-inch margins (APA 7)
   const SPACING = { line: 480, lineRule: "auto" as const }; // double spacing
@@ -215,7 +244,7 @@ export async function exportWordAPA7(payload: ExportPayload): Promise<void> {
     new Paragraph({
       children: [
         new TextRun({
-          text: new Date().toLocaleDateString("tr-TR", {
+          text: new Date().toLocaleDateString(language, {
             year: "numeric", month: "long", day: "numeric",
           }),
           size: 24,
@@ -228,7 +257,7 @@ export async function exportWordAPA7(payload: ExportPayload): Promise<void> {
     new Paragraph({
       children: [
         new TextRun({
-          text: `${codes.length} kod  ·  ${segments.length} segment  ·  ${documents.length} belge`,
+          text: fillCounts(tr("export.wordSummary")),
           size: 22,
           color: "777777",
           font: "Times New Roman",
@@ -247,16 +276,15 @@ export async function exportWordAPA7(payload: ExportPayload): Promise<void> {
   // ── Introduction ──
   children.push(
     new Paragraph({
-      text: "Metodoloji ve Kod Sistemi",
+      text: tr("export.wordMethodology"),
       heading: HeadingLevel.HEADING_1,
       spacing: SPACING,
     }),
     new Paragraph({
       children: [
         new TextRun({
-          text: `Bu belge, ${project.name} projesindeki nitel veri analizi bulgularını ` +
-            `APA 7 formatında sunmaktadır. Toplam ${codes.length} kod ve ${segments.length} ` +
-            `segment, ${documents.length} kaynaktan elde edilmiştir.`,
+          // Project name last: it is user text and may itself contain braces
+          text: fillCounts(tr("export.wordIntro")).replace("{project}", () => project.name),
           size: 24,
           font: "Times New Roman",
         }),
@@ -265,10 +293,10 @@ export async function exportWordAPA7(payload: ExportPayload): Promise<void> {
     }),
   );
 
-  // ── Kod hiyerarşisi ──
+  // ── Code hierarchy ──
   children.push(
     new Paragraph({
-      text: "Kod Hiyerarşisi",
+      text: tr("export.wordHierarchy"),
       heading: HeadingLevel.HEADING_2,
       spacing: SPACING,
     }),
@@ -312,10 +340,10 @@ export async function exportWordAPA7(payload: ExportPayload): Promise<void> {
   // ── Page break before results ──
   children.push(new Paragraph({ children: [new TextRun({ text: "", break: 1 })], pageBreakBefore: true }));
 
-  // ── Bulgular (Findings) — one section per code ──
+  // ── Findings — one section per code ──
   children.push(
     new Paragraph({
-      text: "Bulgular",
+      text: tr("export.wordFindings"),
       heading: HeadingLevel.HEADING_1,
       spacing: SPACING,
     }),
@@ -352,7 +380,7 @@ export async function exportWordAPA7(payload: ExportPayload): Promise<void> {
 
     const renderSeg = (seg: Segment) => {
       const srcDoc = documents.find((d) => d.id === seg.documentId);
-      const ref = getCitation(srcDoc);
+      const ref = srcDoc ? getCitation(srcDoc) : tr("export.unknownSource");
 
       let text = seg.text;
       if (payload.includeContextPadding && srcDoc) {
@@ -426,7 +454,7 @@ export async function exportWordAPA7(payload: ExportPayload): Promise<void> {
           new Paragraph({
             children: [
               new TextRun({
-                text: `[Zıt Kanıt Notu: ${seg.disconfirmingNote}]`,
+                text: `[${tr("export.disconfirmingNote")}: ${seg.disconfirmingNote}]`,
                 size: 22,
                 color: "be123c",
                 bold: true,
@@ -444,7 +472,7 @@ export async function exportWordAPA7(payload: ExportPayload): Promise<void> {
           new Paragraph({
             children: [
               new TextRun({
-                text: `[Not: ${seg.memo}]`,
+                text: `[${tr("export.note")}: ${seg.memo}]`,
                 size: 22,
                 color: "888888",
                 italics: true,
@@ -463,7 +491,7 @@ export async function exportWordAPA7(payload: ExportPayload): Promise<void> {
     if (disconfirmingSegs.length > 0) {
       children.push(
         new Paragraph({
-          text: "Zıt Kanıtlar (Disconfirming Instances)",
+          text: tr("export.disconfirmingHeading"),
           heading: HeadingLevel.HEADING_3,
           spacing: { ...SPACING, before: 240 },
         }),
@@ -475,12 +503,12 @@ export async function exportWordAPA7(payload: ExportPayload): Promise<void> {
     children.push(new Paragraph({ children: [new TextRun({ text: "" })], spacing: SPACING }));
   });
 
-  // ── AI Sentezleri ──
+  // ── AI syntheses ──
   if (payload.syntheses && payload.syntheses.length > 0) {
     children.push(new Paragraph({ children: [new TextRun({ text: "", break: 1 })], pageBreakBefore: true }));
     children.push(
       new Paragraph({
-        text: "AI Sentez Raporu",
+        text: tr("export.wordSyntheses"),
         heading: HeadingLevel.HEADING_1,
         spacing: SPACING,
       }),
@@ -490,7 +518,7 @@ export async function exportWordAPA7(payload: ExportPayload): Promise<void> {
       const code = codes.find(c => c.id === s.codeId);
       children.push(
         new Paragraph({
-          text: `${code?.name ?? "Bilinmeyen Kod"}${s.propertyKey ? ` (${s.propertyKey}: ${s.propertyValue})` : " (Tüm Belgeler)"}`,
+          text: `${code?.name ?? tr("export.unknownCode")}${s.propertyKey ? ` (${s.propertyKey}: ${s.propertyValue})` : ` (${tr("export.allDocuments")})`}`,
           heading: HeadingLevel.HEADING_2,
           spacing: SPACING,
         }),
@@ -510,24 +538,18 @@ export async function exportWordAPA7(payload: ExportPayload): Promise<void> {
     children.push(new Paragraph({ children: [new TextRun({ text: "", break: 1 })], pageBreakBefore: true }));
     children.push(
       new Paragraph({
-        text: "Kod Evrimi (Denetim İzi / Audit Trail)",
+        text: tr("export.wordAudit"),
         heading: HeadingLevel.HEADING_1,
         spacing: SPACING,
       }),
     );
     const sortedLog = [...payload.auditLog].sort((a, b) => b.timestamp - a.timestamp);
     sortedLog.forEach((log) => {
-      const dateStr = new Date(log.timestamp).toLocaleString("tr-TR");
-      let actionLabel = log.action;
-      if (log.action === "CREATE_CODE") actionLabel = "Yeni Kod";
-      if (log.action === "UPDATE_CODE") actionLabel = "Güncelleme";
-      if (log.action === "DELETE_CODE") actionLabel = "Silme";
-      if (log.action === "MOVE_CODE") actionLabel = "Taşıma";
-
+      const dateStr = new Date(log.timestamp).toLocaleString(language);
       children.push(
         new Paragraph({
           children: [
-            new TextRun({ text: `[${dateStr}] ${actionLabel}: `, bold: true, size: 24, font: "Times New Roman" }),
+            new TextRun({ text: `[${dateStr}] ${actionLabel(log.action, tr)}: `, bold: true, size: 24, font: "Times New Roman" }),
             new TextRun({ text: log.details, size: 24, font: "Times New Roman" })
           ],
           indent: { left: convertInchesToTwip(0.3) },
@@ -541,7 +563,7 @@ export async function exportWordAPA7(payload: ExportPayload): Promise<void> {
   children.push(
     new Paragraph({ children: [new TextRun({ text: "", break: 1 })], pageBreakBefore: true }),
     new Paragraph({
-      text: "Kaynaklar",
+      text: tr("export.wordReferences"),
       heading: HeadingLevel.HEADING_1,
       alignment: AlignmentType.CENTER,
       spacing: SPACING,
@@ -620,7 +642,7 @@ export async function exportChartImage(
   }
 
   if (!svgEl) {
-    throw new Error("Dışa aktarılacak grafik bulunamadı.");
+    throw new Error(t("analysis.export.noChart", useAppStore.getState().language));
   }
 
   const svgData = new XMLSerializer().serializeToString(svgEl);
@@ -652,6 +674,7 @@ export async function exportChartImage(
 // ─── Code-centric export: one row per code, ALL quotes + doc names ────────────
 
 function buildCodeRows(payload: ExportPayload) {
+  const tr = translator(payload.language);
   return payload.codes.map((code) => {
     const parent = payload.codes.find((c) => c.id === code.parentId);
     const codeSegs = payload.segments.filter((s) => s.codeIds.includes(code.id));
@@ -660,26 +683,25 @@ function buildCodeRows(payload: ExportPayload) {
     const quotes = codeSegs
       .map((seg) => {
         const doc = payload.documents.find((d) => d.id === seg.documentId);
-        const ref = getCitation(doc);
         
         let text = seg.text.replace(/\n/g, " ").trim();
         if (payload.includeContextPadding && doc) {
            text = getPaddedContext(doc.content, seg.start, seg.end, text);
         }
 
-        const prefix = seg.isDisconfirming ? "(⚡ ZIT KANIT) " : "";
-        const note = (seg.isDisconfirming && seg.disconfirmingNote) ? ` {Not: ${seg.disconfirmingNote}}` : "";
+        const prefix = seg.isDisconfirming ? `(⚡ ${tr("export.disconfirmingTag")}) ` : "";
+        const note = (seg.isDisconfirming && seg.disconfirmingNote) ? ` {${tr("export.note")}: ${seg.disconfirmingNote}}` : "";
         
-        return ref !== "Bilinmeyen Kaynak" ? `${prefix}${text} [${ref}]${note}` : `${prefix}${text}${note}`;
+        return doc ? `${prefix}${text} [${getCitation(doc)}]${note}` : `${prefix}${text}${note}`;
       })
       .join(" | ");
 
     return {
-      "Kod Adı": code.name,
-      "Üst Kod": parent?.name ?? "",
-      "Kullanım Sayısı": codeSegs.length,
-      "Alıntılar (Belge Adıyla)": quotes,
-      "Açıklama": code.description ?? "",
+      [tr("export.colCode")]: code.name,
+      [tr("export.colParent")]: parent?.name ?? "",
+      [tr("export.colUsage")]: codeSegs.length,
+      [tr("export.colQuotes")]: quotes,
+      [tr("export.colDescription")]: code.description ?? "",
     };
   });
 }
@@ -689,14 +711,15 @@ function buildCodeRows(payload: ExportPayload) {
 
 
 function buildHierarchyRows(payload: ExportPayload) {
+  const tr = translator(payload.language);
   return payload.codes.map((code) => {
     const parent = payload.codes.find((c) => c.id === code.parentId);
     const usageCount = payload.segments.filter((s) => s.codeIds.includes(code.id)).length;
     return {
-      "Seviye 1 (Üst)": parent?.name ?? code.name,
-      "Seviye 2 (Alt)": parent ? code.name : "",
-      "Kullanım": usageCount,
-      "Renk": code.color,
+      [tr("export.colLevel1")]: parent?.name ?? code.name,
+      [tr("export.colLevel2")]: parent ? code.name : "",
+      [tr("export.colUsage")]: usageCount,
+      [tr("export.colColor")]: code.color,
     };
   });
 }
@@ -718,6 +741,6 @@ function styleHeaderRow(ws: XLSX.WorkSheet, keys: string[]) {
 }
 
 function sanitize(name: string): string {
-  return name.replace(/[^a-zA-ZğüşıöçĞÜŞİÖÇ0-9_\- ]/g, "_").trim() || "export";
+  return name.replace(/[^\p{L}\p{N}_\- ]/gu, "_").trim() || "export";
 }
 

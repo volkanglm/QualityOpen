@@ -6,6 +6,8 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { nativeHttp } from "@/lib/nativeHttp";
+import { t } from "@/lib/i18n";
+import { useAppStore } from "@/store/app.store";
 
 export const DEFAULT_EMBED_MODEL = "nomic-embed-text";
 
@@ -53,7 +55,7 @@ async function embedOllama(texts: string[], opts: EmbedOptions): Promise<number[
 
 async function embedOpenAI(texts: string[], opts: EmbedOptions): Promise<number[][]> {
   if (!opts.apiKey) {
-    throw new Error("OpenAI embedding için API anahtarı gerekli (Ayarlar > API Anahtarları).");
+    throw new Error(t("semantic.keyRequired", useAppStore.getState().language).replace("{provider}", "OpenAI"));
   }
   const res = await nativeHttp("https://api.openai.com/v1/embeddings", {
     method: "POST",
@@ -70,7 +72,7 @@ async function embedOpenAI(texts: string[], opts: EmbedOptions): Promise<number[
 
 async function embedGemini(texts: string[], opts: EmbedOptions): Promise<number[][]> {
   if (!opts.apiKey) {
-    throw new Error("Gemini embedding için API anahtarı gerekli (Ayarlar > API Anahtarları).");
+    throw new Error(t("semantic.keyRequired", useAppStore.getState().language).replace("{provider}", "Gemini"));
   }
   const model = opts.model.startsWith("models/") ? opts.model : `models/${opts.model}`;
   const url = `https://generativelanguage.googleapis.com/v1beta/${model}:batchEmbedContents?key=${opts.apiKey}`;

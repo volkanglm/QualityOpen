@@ -98,7 +98,7 @@ export function AiChatPanel() {
     // The current document selection is the highest-priority context — the user
     // usually highlights a passage and then asks about it.
     const selText = useAppStore.getState().activeSelection?.text?.trim();
-    const selPart = selText ? `Seçili metin / Selected excerpt:\n"${selText}"` : "";
+    const selPart = selText ? `${t("chat.selectedExcerpt")}\n"${selText}"` : "";
     const docPart = ctx.docContext ? `${t("chat.contextLabel")}\n${ctx.docContext}` : "";
     const contextBlock = [selPart, docPart].filter(Boolean).join("\n\n") || t("chat.noContext");
     const systemPrompt = `${t("chat.systemPrompt")}

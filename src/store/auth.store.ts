@@ -5,9 +5,8 @@ import {
   subscribeToAuthState,
   refreshAndGetClaims,
   refreshGoogleToken,
-  clearRefreshToken,
-  clearFirebaseRefreshToken,
 } from "@/lib/firebase";
+import { clearToken } from "@/lib/secureStore";
 import { resetFolderCache } from "@/lib/drive";
 import {
   saveAuthCache,
@@ -97,8 +96,9 @@ export const useAuthStore = create<AuthStore>()((set, get) => ({
   signOut: async () => {
     await signOutUser();
     await clearAuthCache();
-    clearRefreshToken();
-    clearFirebaseRefreshToken();
+    for (const key of ["google_refresh_token", "firebase_refresh_token"] as const) {
+      await clearToken(key).catch((e) => console.error(`[Auth] Could not remove ${key}:`, e));
+    }
     resetFolderCache();
     set({
       user: null,

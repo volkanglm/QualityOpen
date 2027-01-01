@@ -25,12 +25,12 @@ export const PALETTES: ColorPalette[] = [
     },
     {
         id: "monochrome",
-        name: "Siyah - Beyaz",
+        name: "Black & White",
         colors: ["#ffffff", "#e5e7eb", "#9ca3af", "#4b5563", "#1f2937", "#111827", "#374151"],
     },
     {
         id: "grayscale",
-        name: "Gri Tonları",
+        name: "Grayscale",
         colors: ["#f3f4f6", "#d1d5db", "#9ca3af", "#6b7280", "#4b5563", "#374151", "#1f2937"],
     },
     {
@@ -40,7 +40,7 @@ export const PALETTES: ColorPalette[] = [
     },
     {
         id: "high-contrast",
-        name: "Yüksek Kontrast",
+        name: "High Contrast",
         colors: ["#ffff00", "#ff00ff", "#00ffff", "#ff0000", "#00ff00", "#0000ff", "#ffffff"],
     },
 ];

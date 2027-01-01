@@ -12,7 +12,9 @@ import { getFirestore } from "firebase/firestore";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { openUrl as openInBrowser } from "@tauri-apps/plugin-opener";
-import { xorEncode, xorDecode, AUTH_CIPHER } from "@/lib/crypto";
+import { saveToken, loadToken } from "@/lib/secureStore";
+import { t } from "@/lib/i18n";
+import { useAppStore } from "@/store/app.store";
 
 export interface ClaimsResult {
   idToken: string;
@@ -62,37 +64,15 @@ try {
 export { auth };
 export const db = getFirestore(app);
 
-// ─── Refresh token storage (XOR-encoded in localStorage) ─────────────────────
+// ─── Refresh token storage (OS credential store) ─────────────────────────────
 
-// Refresh token storage logic
-
-
-function saveRefreshToken(rt: string): void {
-  if (rt) localStorage.setItem("qo_rt", xorEncode(rt, AUTH_CIPHER));
-}
-
-function loadRefreshToken(): string | null {
-  const enc = localStorage.getItem("qo_rt");
-  return enc ? xorDecode(enc, AUTH_CIPHER) : null;
-}
-
-export function clearRefreshToken(): void {
-  localStorage.removeItem("qo_rt");
-}
-
-const FB_RT_KEY = "qo_fb_rt";
-
-function saveFirebaseRefreshToken(rt: string): void {
-  if (rt) localStorage.setItem(FB_RT_KEY, xorEncode(rt, AUTH_CIPHER));
-}
-
-function loadFirebaseRefreshToken(): string | null {
-  const enc = localStorage.getItem(FB_RT_KEY);
-  return enc ? xorDecode(enc, AUTH_CIPHER) : null;
-}
-
-export function clearFirebaseRefreshToken(): void {
-  localStorage.removeItem(FB_RT_KEY);
+/** A failed save must not block sign-in; the user just signs in again next time. */
+async function trySaveToken(...args: Parameters<typeof saveToken>): Promise<void> {
+  try {
+    await saveToken(...args);
+  } catch (e) {
+    console.error("[Auth] Could not store the session token:", e);
+  }
 }
 
 /**
@@ -114,11 +94,13 @@ function decodeJwtPayload(jwt: string): Record<string, unknown> {
  * Returns null if no refresh token is stored or the exchange fails.
  */
 export async function refreshGoogleToken(): Promise<string | null> {
-  const rt = loadRefreshToken();
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-  if (!rt || !clientId) return null;
+  if (!clientId) return null;
 
   try {
+    const rt = await loadToken("google_refresh_token");
+    if (!rt) return null;
+
     // Use native_http to bypass WKWebView fetch restrictions in production
     const body = new URLSearchParams({
       grant_type: "refresh_token",
@@ -219,7 +201,10 @@ export async function signInWithGoogle(): Promise<GoogleSignInResult> {
   const state = crypto.randomUUID();
 
   console.debug("[OAuth] Step 2: Requesting loopback port");
-  const port = await invoke<number>("start_oauth_listener");
+  const port = await invoke<number>("start_oauth_listener", {
+    successTitle: t("auth.successTitle", useAppStore.getState().language),
+    successBody: t("auth.successBody", useAppStore.getState().language),
+  });
 
 
   const params = new URLSearchParams({
@@ -318,14 +303,14 @@ export async function signInWithGoogle(): Promise<GoogleSignInResult> {
 
     if (tokens.refresh_token) {
       console.debug("[OAuth] Saving Google refresh_token...");
-      saveRefreshToken(tokens.refresh_token);
+      await trySaveToken("google_refresh_token", tokens.refresh_token);
     }
 
     // Step 7: Exchange Google ID Token for Firebase ID Token
     console.debug("[OAuth] Step 7: exchanging for Firebase token...");
     const firebaseResult = await exchangeGoogleIdTokenForFirebaseToken(tokens.id_token);
     if (firebaseResult.refreshToken) {
-      saveFirebaseRefreshToken(firebaseResult.refreshToken);
+      await trySaveToken("firebase_refresh_token", firebaseResult.refreshToken);
     }
 
     // Step 8: Decode user info
@@ -345,7 +330,7 @@ export async function signInWithGoogle(): Promise<GoogleSignInResult> {
     };
   } catch (err) {
     console.error("🛑 [OAuth] Flow failed with error:", err);
-    alert(`Giriş hatası: ${err instanceof Error ? err.message : String(err)}`);
+    alert(`${t("auth.signInError", useAppStore.getState().language)}: ${err instanceof Error ? err.message : String(err)}`);
     throw err;
   }
 }
@@ -367,11 +352,13 @@ export async function refreshAndGetClaims(
   }
 
   // Fallback: exchange stored Firebase refresh token for a fresh idToken
-  const fbRt = loadFirebaseRefreshToken();
   const apiKey = import.meta.env.VITE_FIREBASE_API_KEY;
-  if (!fbRt || !apiKey) return null;
+  if (!apiKey) return null;
 
   try {
+    const fbRt = await loadToken("firebase_refresh_token");
+    if (!fbRt) return null;
+
     const [status, text] = await invoke<[number, string]>("native_http", {
       method: "POST",
       url: `https://securetoken.googleapis.com/v1/token?key=${apiKey}`,
@@ -381,7 +368,7 @@ export async function refreshAndGetClaims(
     if (status !== 200) return null;
     const data = JSON.parse(text) as { id_token?: string; refresh_token?: string };
     if (!data.id_token) return null;
-    if (data.refresh_token) saveFirebaseRefreshToken(data.refresh_token);
+    if (data.refresh_token) await trySaveToken("firebase_refresh_token", data.refresh_token);
     return { idToken: data.id_token };
   } catch {
     return null;

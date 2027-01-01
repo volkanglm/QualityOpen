@@ -80,7 +80,7 @@ export function ExportMenu() {
   const [includeContextPadding, setIncludeContextPadding] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const { activeProjectId, activeView } = useAppStore();
+  const { activeProjectId, activeView, language } = useAppStore();
   const { projects, documents, codes, segments, memos, syntheses, auditLog } = useProjectStore();
   const { push } = useToastStore();
   const t = useT();
@@ -116,6 +116,7 @@ export function ExportMenu() {
       syntheses: syntheses.filter((s) => s.projectId === project.id),
       auditLog: auditLog.filter((a) => a.projectId === project.id),
       includeContextPadding,
+      language,
     };
 
     try {
@@ -149,10 +150,10 @@ export function ExportMenu() {
         }
         await exportChartImage(
           chartEl as HTMLElement | SVGSVGElement,
-          `${project.name.replace(/[^a-zA-ZğüşıöçĞÜŞİÖÇ0-9_\- ]/g, "_").trim() || "export"}_grafik.${format}`,
+          `${project.name.replace(/[^\p{L}\p{N}_\- ]/gu, "_").trim() || "export"}_${t("export.fileChart")}.${format}`,
           format,
         );
-        push(t("analysis.export.success").replace("{name}", "Grafik").replace("{format}", format.toUpperCase()), "success");
+        push(t("analysis.export.success").replace("{name}", t("export.chart")).replace("{format}", format.toUpperCase()), "success");
       }
     } catch (err) {
       console.error("Export error:", err);

@@ -1,6 +1,9 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { invoke } from "@tauri-apps/api/core";
+import { setSecret, getSecret, deleteSecret } from "@/lib/secureStore";
+import { t } from "@/lib/i18n";
+import { useAppStore } from "@/store/app.store";
+import { useToastStore } from "@/store/toast.store";
 // xorDecode is kept only for one-time migration of old localStorage keys
 import { xorDecode, SETTINGS_CIPHER } from "@/lib/crypto";
 import type { ActiveProviderConfig } from "@/lib/ai/provider";
@@ -17,7 +20,19 @@ const DEFAULT_EMBED_PROVIDER: EmbedProvider = "ollama";
 const DEFAULT_EMBED_MODEL = "nomic-embed-text";
 const DEFAULT_CHUNK_SIZE = 1200;
 
-const SERVICE = "qualityopen";
+type KeyProvider = "openai" | "anthropic" | "gemini";
+
+/** Store (or, when empty, remove) a key; tell the user if the OS refuses. */
+async function persistKey(provider: KeyProvider, value: string): Promise<void> {
+  try {
+    if (value) await setSecret(provider, value);
+    else await deleteSecret(provider);
+  } catch (e) {
+    console.error(`[Settings] Keychain update failed for ${provider}:`, e);
+    const message = value ? "settings.keySaveError" : "settings.keyDeleteError";
+    useToastStore.getState().push(t(message, useAppStore.getState().language), "error", 6000);
+  }
+}
 
 // ─── Store ────────────────────────────────────────────────────────────────────
 
@@ -91,53 +106,29 @@ export const useSettingsStore = create<SettingsStore>()(
 
       loadKeys: async () => {
         // ── Migration: move old XOR-obfuscated keys from localStorage to OS keychain ──
-        const { _ek1, _ek2, _ek3 } = get();
-        if (_ek1 || _ek2 || _ek3) {
+        const legacy = { openai: "_ek1", anthropic: "_ek2", gemini: "_ek3" } as const;
+        const loaded: Partial<Record<"_openai" | "_anthropic" | "_gemini", string>> = {};
+
+        for (const provider of ["openai", "anthropic", "gemini"] as const) {
+          const old = get()[legacy[provider]];
           try {
-            if (_ek1) {
-              const raw = xorDecode(_ek1, SETTINGS_CIPHER);
-              if (raw) await invoke("keyring_set", { service: SERVICE, key: "openai", value: raw });
+            const raw = old ? xorDecode(old, SETTINGS_CIPHER) : "";
+            if (raw) {
+              loaded[`_${provider}`] = raw;
+              await setSecret(provider, raw);
             }
-            if (_ek2) {
-              const raw = xorDecode(_ek2, SETTINGS_CIPHER);
-              if (raw) await invoke("keyring_set", { service: SERVICE, key: "anthropic", value: raw });
-            }
-            if (_ek3) {
-              const raw = xorDecode(_ek3, SETTINGS_CIPHER);
-              if (raw) await invoke("keyring_set", { service: SERVICE, key: "gemini", value: raw });
-            }
+            // Dropped only after a successful move, so a failure is retried next launch
+            if (old) set({ [legacy[provider]]: undefined });
+
+            // ── Load from OS keychain into memory ──
+            const key = await getSecret(provider);
+            if (key) loaded[`_${provider}`] = key;
           } catch (e) {
-            console.error("[Settings] Migration to keychain failed:", e);
+            console.error(`[Settings] Keychain access failed for ${provider}:`, e);
           }
-          // Clear old obfuscated keys — next persist save will omit them
-          set({ _ek1: undefined, _ek2: undefined, _ek3: undefined });
         }
 
-        // ── Load from OS keychain into memory ──
-        console.log("[Settings] Loading keys from keychain...");
-        try {
-          const providers: Array<"openai" | "anthropic" | "gemini"> = ["openai", "anthropic", "gemini"];
-          const newKeys: Partial<Record<"_openai" | "_anthropic" | "_gemini", string>> = {};
-
-          for (const p of providers) {
-            try {
-              const key = await invoke<string | null>("keyring_get", { service: SERVICE, key: p });
-              if (key) {
-                newKeys[`_${p}`] = key;
-                console.log(`[Settings] Loaded key for ${p}`);
-              }
-            } catch (err) {
-              // keyring_get might fail if item doesn't exist; that's fine
-              console.debug(`[Settings] No keychain entry for ${p}`);
-            }
-          }
-
-          set({ ...newKeys, keysLoaded: true });
-          console.log("[Settings] Keychain load complete.");
-        } catch (e) {
-          console.error("[Settings] Critical error loading keys from keychain:", e);
-          set({ keysLoaded: true }); // Still mark as loaded so app can proceed
-        }
+        set({ ...loaded, keysLoaded: true });
       },
 
       getOpenAIKey: () => get()._openai,
@@ -185,33 +176,18 @@ export const useSettingsStore = create<SettingsStore>()(
       },
 
       setOpenAIKey: async (k) => {
-        set({ _openai: k }); // Optimistic: UI updates immediately
-        try {
-          if (k) await invoke("keyring_set", { service: SERVICE, key: "openai", value: k });
-          else await invoke("keyring_delete", { service: SERVICE, key: "openai" });
-        } catch (e) {
-          console.error("[Settings] Failed to save OpenAI key to keychain:", e);
-        }
+        set({ _openai: k, _ek1: undefined }); // Optimistic: UI updates immediately
+        await persistKey("openai", k);
       },
 
       setAnthropicKey: async (k) => {
-        set({ _anthropic: k });
-        try {
-          if (k) await invoke("keyring_set", { service: SERVICE, key: "anthropic", value: k });
-          else await invoke("keyring_delete", { service: SERVICE, key: "anthropic" });
-        } catch (e) {
-          console.error("[Settings] Failed to save Anthropic key to keychain:", e);
-        }
+        set({ _anthropic: k, _ek2: undefined }); // Optimistic: UI updates immediately
+        await persistKey("anthropic", k);
       },
 
       setGeminiKey: async (k) => {
-        set({ _gemini: k });
-        try {
-          if (k) await invoke("keyring_set", { service: SERVICE, key: "gemini", value: k });
-          else await invoke("keyring_delete", { service: SERVICE, key: "gemini" });
-        } catch (e) {
-          console.error("[Settings] Failed to save Gemini key to keychain:", e);
-        }
+        set({ _gemini: k, _ek3: undefined }); // Optimistic: UI updates immediately
+        await persistKey("gemini", k);
       },
 
       setDefaultProvider: (p) => set({ defaultProvider: p }),
@@ -223,16 +199,8 @@ export const useSettingsStore = create<SettingsStore>()(
       setEmbedIndexDocuments: (b) => set({ embedIndexDocuments: b }),
 
       clearKeys: async () => {
-        set({ _openai: "", _anthropic: "", _gemini: "" });
-        try {
-          await Promise.all([
-            invoke("keyring_delete", { service: SERVICE, key: "openai" }),
-            invoke("keyring_delete", { service: SERVICE, key: "anthropic" }),
-            invoke("keyring_delete", { service: SERVICE, key: "gemini" }),
-          ]);
-        } catch (e) {
-          console.error("[Settings] Failed to clear keys from keychain:", e);
-        }
+        set({ _openai: "", _anthropic: "", _gemini: "", _ek1: undefined, _ek2: undefined, _ek3: undefined });
+        await Promise.all([persistKey("openai", ""), persistKey("anthropic", ""), persistKey("gemini", "")]);
       },
     }),
     {
@@ -246,6 +214,10 @@ export const useSettingsStore = create<SettingsStore>()(
         embedModel: state.embedModel,
         embedChunkSize: state.embedChunkSize,
         embedIndexDocuments: state.embedIndexDocuments,
+        // Old obfuscated keys stay until loadKeys() has moved them to the keychain
+        _ek1: state._ek1,
+        _ek2: state._ek2,
+        _ek3: state._ek3,
       }),
     }
   )
